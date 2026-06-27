@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Renk Kontrastı Kontrolcüsü</title>
+<style>
+  :root {
+    --bg: #0e1014;
+    --panel: #181a20;
+    --border: #272a33;
+    --text: #e8eaf0;
+    --text-dim: #7d8392;
+    --accent: #34d399;
+    --mono: 'SF Mono', Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    padding: 28px 20px 60px;
+  }
+
+  .wrap { max-width: 760px; margin: 0 auto; }
+
+  header { margin-bottom: 22px; }
+  header .eyebrow { color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 6px; }
+  header h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
+  header p { color: var(--text-dim); font-size: 13.5px; margin: 0; }
+
+  .input-row { display: flex; gap: 16px; margin: 20px 0; flex-wrap: wrap; }
+  .color-field { flex: 1; min-width: 220px; }
+  .color-field label { display: block; font-size: 11.5px; color: var(--text-dim); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+  .color-input-row { display: flex; gap: 8px; }
+  .color-input-row input[type="color"] {
+    width: 44px; height: 38px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    cursor: pointer;
+  }
+  .color-input-row input[type="text"] {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+
+  .swap-btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    border-radius: 8px;
+    padding: 0 14px;
+    cursor: pointer;
+    font-size: 16px;
+    align-self: center;
+    margin-top: 18px;
+  }
+
+  .preview-box {
+    border-radius: 12px;
+    padding: 32px 24px;
+    text-align: center;
+    margin-bottom: 20px;
+    border: 1px solid var(--border);
+  }
+  .preview-box .large-text { font-size: 28px; font-weight: 700; margin-bottom: 8px; }
+  .preview-box .small-text { font-size: 14px; }
+
+  .ratio-display {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .ratio-display .ratio-num { font-size: 42px; font-weight: 700; font-family: var(--mono); }
+  .ratio-display .ratio-label { font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
+
+  .results-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .result-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .result-card .label { font-size: 12px; color: var(--text-dim); margin-bottom: 6px; }
+  .result-card .status { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .pass { color: #4ade80; }
+  .fail { color: #f87171; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Renk Kontrastı Kontrolcüsü</div>
+    <h1>WCAG erişilebilirlik kontrast oranı hesaplayıcı</h1>
+    <p>İki rengin kontrast oranını hesaplayın, WCAG AA/AAA standartlarını geçip geçmediğini görün.</p>
+  </header>
+
+  <div class="input-row">
+    <div class="color-field">
+      <label>Metin rengi (önplan)</label>
+      <div class="color-input-row">
+        <input type="color" id="fg-picker" value="#ffffff">
+        <input type="text" id="fg-text" value="#ffffff">
+      </div>
+    </div>
+
+    <button class="swap-btn" id="swap-btn" title="Renkleri değiştir">⇄</button>
+
+    <div class="color-field">
+      <label>Arka plan rengi</label>
+      <div class="color-input-row">
+        <input type="color" id="bg-picker" value="#1a1a2e">
+        <input type="text" id="bg-text" value="#1a1a2e">
+      </div>
+    </div>
+  </div>
+
+  <div class="preview-box" id="preview-box">
+    <div class="large-text">Büyük başlık metni (24px)</div>
+    <div class="small-text">Bu normal boyutlu gövde metnidir (14px), okunabilirliği değerlendirin.</div>
+  </div>
+
+  <div class="ratio-display">
+    <div class="ratio-num" id="ratio-num">21.00:1</div>
+    <div class="ratio-label">Kontrast Oranı</div>
+  </div>
+
+  <div class="results-grid" id="results-grid"></div>
+</div>
+
+<script>
+const fgPicker = document.getElementById('fg-picker');
+const fgText = document.getElementById('fg-text');
+const bgPicker = document.getElementById('bg-picker');
+const bgText = document.getElementById('bg-text');
+const previewBox = document.getElementById('preview-box');
+const ratioNum = document.getElementById('ratio-num');
+const resultsGrid = document.getElementById('results-grid');
+
+function hexToRgb(hex) {
+  const clean = hex.replace('#', '');
+  const r = parseInt(clean.substring(0, 2), 16);
+  const g = parseInt(clean.substring(2, 4), 16);
+  const b = parseInt(clean.substring(4, 6), 16);
+  return { r, g, b };
+}
+
+function isValidHex(hex) {
+  return /^#?[0-9A-Fa-f]{6}$/.test(hex);
+}
+
+/**
+ * WCAG'ın tanımladığı "relative luminance" (göreceli parlaklık)
+ * hesaplaması. Her renk kanalı önce 0-1 aralığına normalize edilir,
+ * gamma düzeltmesi uygulanır, ardından ağırlıklı toplamla birleştirilir.
+ * Bu formül WCAG 2.1 spesifikasyonunun resmi formülüdür.
+ */
+function relativeLuminance(r, g, b) {
+  const toLinear = (channel) => {
+    const c = channel / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  const rLin = toLinear(r);
+  const gLin = toLinear(g);
+  const bLin = toLinear(b);
+  return 0.2126 * rLin + 0.7152 * gLin + 0.0722 * bLin;
+}
+
+/**
+ * İki rengin kontrast oranını hesaplar (WCAG formülü):
+ * (L1 + 0.05) / (L2 + 0.05), burada L1 daha açık, L2 daha koyu rengin
+ * parlaklığıdır. Sonuç 1:1 (hiç kontrast yok) ile 21:1 (siyah-beyaz,
+ * maksimum kontrast) arasındadır.
+ */
+function contrastRatio(hex1, hex2) {
+  const c1 = hexToRgb(hex1);
+  const c2 = hexToRgb(hex2);
+  const l1 = relativeLuminance(c1.r, c1.g, c1.b);
+  const l2 = relativeLuminance(c2.r, c2.g, c2.b);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function getWcagResults(ratio) {
+  return [
+    { label: 'AA — Normal metin', threshold: 4.5, pass: ratio >= 4.5 },
+    { label: 'AA — Büyük metin', threshold: 3.0, pass: ratio >= 3.0 },
+    { label: 'AAA — Normal metin', threshold: 7.0, pass: ratio >= 7.0 },
+    { label: 'AAA — Büyük metin', threshold: 4.5, pass: ratio >= 4.5 },
+  ];
+}
+
+function update() {
+  const fg = fgText.value;
+  const bg = bgText.value;
+
+  if (!isValidHex(fg) || !isValidHex(bg)) {
+    return;
+  }
+
+  previewBox.style.color = fg;
+  previewBox.style.backgroundColor = bg;
+
+  const ratio = contrastRatio(fg, bg);
+  ratioNum.textContent = `${ratio.toFixed(2)}:1`;
+
+  const results = getWcagResults(ratio);
+  resultsGrid.innerHTML = results.map(r => `
+    <div class="result-card">
+      <div class="label">${r.label} (min ${r.threshold}:1)</div>
+      <div class="status ${r.pass ? 'pass' : 'fail'}">${r.pass ? '✓ Geçti' : '✗ Geçmedi'}</div>
+    </div>
+  `).join('');
+}
+
+function syncPickerToText(picker, text) {
+  picker.addEventListener('input', () => {
+    text.value = picker.value;
+    update();
+  });
+}
+
+function syncTextToPicker(text, picker) {
+  text.addEventListener('input', () => {
+    if (isValidHex(text.value)) {
+      const normalized = text.value.startsWith('#') ? text.value : '#' + text.value;
+      picker.value = normalized;
+      update();
+    }
+  });
+}
+
+syncPickerToText(fgPicker, fgText);
+syncPickerToText(bgPicker, bgText);
+syncTextToPicker(fgText, fgPicker);
+syncTextToPicker(bgText, bgPicker);
+
+document.getElementById('swap-btn').addEventListener('click', () => {
+  const tempFg = fgText.value;
+  fgText.value = bgText.value;
+  bgText.value = tempFg;
+  fgPicker.value = fgText.value;
+  bgPicker.value = bgText.value;
+  update();
+});
+
+update();
+</script>
+</body>
+</html>
